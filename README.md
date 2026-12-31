@@ -87,3 +87,77 @@ macOS Tahoe 砍掉了经典启动台。推荐搭配 **[Launchpad Revived](https:
 
 本仓库为个人实测记录分享，与 Apple、ASUS、NVIDIA 无关。macOS 是 Apple Inc. 的商标。
 使用本 EFI 造成的任何问题由使用者自行承担。
+
+## 详细参数与驱动清单
+
+### 启用的 kext（35 个）
+
+| kext | 版本 | 用途 |
+|---|---|---|
+| Lilu | 1.7.3 | 内核补丁框架，多数 kext 的依赖 |
+| NMTrust | 1.0.0 | NullMoth 驱动信任白名单，让非 Apple 签名的 NVIDIA 驱动加载 |
+| AMFIPass | 1.4.1 | AMFI 兼容补丁 |
+| WhateverGreen | 1.7.2 | 显卡补丁框架 |
+| VirtualSMC | 1.3.9 | SMC 仿真 |
+| SMCBatteryManager | 1.3.9 | 电池状态 |
+| SMCLightSensor | 1.3.9 | 环境光传感器 |
+| SMCProcessor | 1.3.9 | CPU 温度/功耗传感器 |
+| SMCSuperIO | 1.3.9 | 风扇等 SuperIO 传感器 |
+| AppleALC | 1.9.9 | 声卡驱动（alcid=33） |
+| SimpleHDA | 1.0.1 | HDA 音频辅助 |
+| ForbiddenItlwm | 0.7.0 | Intel Wi-Fi 驱动（itlwm 系） |
+| IntelBluetoothFirmware | 2.5.1 | Intel 蓝牙固件上传 |
+| BlueToolFixup | 2.7.3 | 蓝牙栈修复 |
+| BTLEAdvFixup | 0.9.8 | 蓝牙 LE 广播修复（隔空投送发现） |
+| RTL812xLucy | 1.1.100 | Realtek 2.5G 有线网卡 |
+| NVMeFix | 1.1.4 | NVMe 电源管理修复 |
+| USBToolBox | 1.2.0 | USB 端口映射框架 |
+| UTBMap | 1.1 | 本机 USB 端口映射表 |
+| XHCI-unsupported | 0.9.2 | USB 控制器兼容 |
+| VoodooI2C + VoodooGPIO + VoodooI2CServices + VoodooInput | 2.9.1 等 | I2C 触控板驱动栈 |
+| VoodooI2CHID | 1 | I2C HID 触控板 |
+| VoodooPS2Controller + Keyboard/Mouse/Trackpad | 2.3.8 | PS2 键盘/触控板 |
+| BrightnessKeys | 1.0.4 | 亮度快捷键 |
+| CpuTopologyRebuild | 2.0.2 | Alder Lake 大小核拓扑重建 |
+| CpuTscSync | 1.1.3 | TSC 同步 |
+| RestrictEvents | 1.1.7 | 机型/内存等系统信息修正（revpatch） |
+| S0ixStandby | 0.6.25 | S0ix 待机相关 |
+| ClamshellFix | 1 | 合盖/翻盖行为修复 |
+
+另有未启用的 AirportItlwm-Tahoe 等保留在 Kexts 目录，未列入 Kernel > Add。
+
+### ACPI 表（13 张）
+
+DSDT.aml + SSDT-SBUS、SSDT-EC、SSDT-GPI0、SSDT-MCHC、SSDT-PLUG-ALT、SSDT-RTCAWAC、
+SSDT-USB-Reset、SSDT-USBX、SSDT-XOSI、SSDT-DEEPIDLE、SSDT-LIDWAKE、SSDT-GPRW。
+
+### boot-args（完整）
+
+```text
+TSC_sync_margin=0 alcid=33 -vi2c-force-polling -ibtcompatbeta revpatch=sbvmm,cpuname revcpu=1 revcpuname=i7-12700H nvfb=1 nvaccel=1 nvfbheads=4 -nvkmsnosmooth -s0ixd3 -s0ixhdapm s0ixhdapg=0 gfxrst=4 -btleadv -itlawdlcoexprobe -itlawdliface -itlawdlnativeup -itlawdlcoexrx -itlawdlcoextx -itlawdlcoexmulti -itlawdlcoexdata -itlawdlmitx -itlawdlelicit -itlawdlcaps -itlawdlsvcmerge -itlawdlawsync itlawdlintcoal=4 -itlawdlcoexbatx -itlawdlcoexpeerpause -itlawdlcoexbatrace itlawdltxqueue=4096 nvrmacpibl=1 alcverbs=1 nvrmtgp=1 nvrmgps=1 nvrmnvpcf=1 -nvrmnodpms -itlawdlanybuild
+```
+
+分组说明：`alcid=33` 声卡布局；`revpatch/revcpu/revcpuname` RestrictEvents 显示 i7-12700H；
+`nvfb/nvaccel/nvfbheads/nvrm*` NullMoth 独显帧缓冲与加速；`-btleadv` 蓝牙广播；
+`-itlawdl*` 系列为 Wi-Fi AWDL（隔空投送）调优；`-s0ix*` 待机；`gfxrst=4` 图形重置。
+
+### 关键 Quirks 与安全设置
+
+- Kernel Quirks：AppleXcpmCfgLock、DisableIoMapper、DisableLinkeditJettison、XhciPortLimit 均开启
+- Booter Quirks：RebuildAppleMemoryMap、SyncRuntimePermissions 开启，ResizeAppleGpuBars=0
+- UEFI Quirks：ResizeGpuBars=-1、ReleaseUsbOwnership、RequestBootVarRouting 开启
+- csr-active-config = 0x00000A43（部分关闭 SIP）
+- SecureBootModel=Disabled、ScanPolicy=0、Vault=Optional、PickerMode=External
+
+### 性能实测数据
+
+动态负载（自动窗口动画/缩放/重绘）下 WindowServer 每帧成本：
+
+| 形态 | ms/frame | flips/s | WindowServer 单核占用 |
+|---|---:|---:|---:|
+| 独显直连基线 | 9.83 | 90.4 | ~89% |
+| + IMAGE_POOL + PRIVATE_POOL | 7.18 | 96.0 | ~69% |
+| + HOST_PAGES_SHARE（三开关全开） | 5.26 | 113.7 | ~60% |
+
+静息状态三开关下约 6.26ms/frame、37% 单核。内屏 165Hz 下实际合成帧率约 114fps，
+瓶颈在 NullMoth 翻译层每帧固定成本（与 NullMoth issue #456 同型），非 GPU 算力。
