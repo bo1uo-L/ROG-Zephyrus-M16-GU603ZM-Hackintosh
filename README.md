@@ -66,6 +66,14 @@ NVMTL_HOST_PAGES_SHARE=1
 5. 进系统后安装 NullMoth 驱动（见下方致谢链接），按上文添加三个池化开关
 6. 备份你的 EFI，保留恢复 U 盘
 
+## 配套推荐：原生启动台
+
+macOS Tahoe 砍掉了经典启动台。推荐搭配 [Launchpad Revived](https://github.com/nfzerox/launchbad-revived)：
+作者把系统 Dock 里的启动台代码静态反编译后重新编译成独立 App，动画、文件夹、拖拽、搜索、
+四指捏合、F4、触发角都是原版手感；不用关 SIP、不改系统 Dock，本机 Intel 黑苹果实测可用。
+
+![Launchpad Revived 实测](assets/launchpad.png)
+
 ## 致谢与上游
 
 - [OpenCore](https://github.com/acidanthera/OpenCorePkg) 及 Acidanthera 全家桶（Lilu、WhateverGreen、AppleALC 等）
